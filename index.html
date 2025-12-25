@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World Cup 2026 Host Cities Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet"> <!-- Font Awesome -->
+  <style>
+    body, html { margin:0; padding:0; height:100%; font-family: Arial, sans-serif; }
+    #map { position:absolute; top:0; bottom:0; right:0; left:320px; transition:left 0.3s;}
+    #sidebar { position:absolute; top:0; left:0; width:320px; bottom:0; background:#f9f9f9; border-right:1px solid #ccc; overflow-y:auto; padding:10px; transition: transform 0.3s;}
+    #sidebar h2 { margin-top:0; text-align:center; color:#0057b8;}
+    .filter-section { margin-bottom:15px; text-align:center; }
+    button { margin:3px; padding:5px 8px; cursor:pointer; border:1px solid #0057b8; background:#fff; border-radius:3px; color:#0057b8; }
+    button.active, button:hover { background:#e0f0ff; }
+    .legend { position:absolute; bottom:20px; left:340px; background:white; padding:10px; border-radius:5px; box-shadow:0 0 6px rgba(0,0,0,0.15); font-size:13px; line-height:1.3; }
+    .legend strong { color:#0057b8; }
+    .poi-icon { width:16px; height:16px; display:inline-block; margin-right:5px; border-radius:50%; }
+    @media(max-width:768px){
+      #sidebar { transform: translateX(-320px); position:absolute; z-index:1000; }
+      #map { left:0; }
+      #sidebar.open { transform: translateX(0); }
+      .toggle-sidebar { position:absolute; top:10px; left:10px; z-index:1100; background:#0057b8; color:#fff; border:none; padding:5px 8px; border-radius:3px; cursor:pointer;}
+    }
+  </style>
+</head>
+<body>
+
+  <div id="sidebar">
+    <h2>Host Cities 2026</h2>
+    <div class="filter-section">
+      <strong>Filter by POI:</strong><br>
+      <button onclick="toggleLayer('hotels')">Hotels</button>
+      <button onclick="toggleLayer('restaurants')">Restaurants</button>
+      <button onclick="toggleLayer('bars')">Bars</button>
+      <button onclick="toggleLayer('atms')">ATMs</button>
+      <button onclick="toggleLayer('parking')">Parking</button>
+      <button onclick="toggleLayer('freeparking')">Free Parking</button>
+      <button onclick="toggleLayer('taxi')">Taxi</button>
+      <button onclick="toggleLayer('rentcar')">Rent a Car</button>
+      <button onclick="toggleLayer('rentbike')">Rent a Bike</button>
+      <button onclick="toggleLayer('airport')">Airport</button>
+      <button onclick="toggleLayer('shop')">Shops</button>
+      <button onclick="toggleLayer('wc')">Public WC</button>
+      <button onclick="toggleLayer('police')">Police</button>
+      <button onclick="toggleLayer('hospital')">Hospital</button>
+      <br><br>
+      <button onclick="zoomAll()">Zoom to All</button>
+    </div>
+  </div>
+
+  <button class="toggle-sidebar" onclick="toggleSidebar()">☰ Menu</button>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Initialize map
+    const map = L.map('map').setView([39.5,-98.35], 4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'&copy; OpenStreetMap contributors' }).addTo(map);
+
+    // Cities data
+    const cities = [
+      { city: "Los Angeles", country: "USA", coords: [34.0522, -118.2437] },
+      { city: "Dallas", country: "USA", coords: [32.7767, -96.797] },
+      { city: "Houston", country: "USA", coords: [29.7604, -95.3698] },
+      { city: "Toronto", country: "Canada", coords: [43.6532, -79.3832] },
+      { city: "Vancouver", country: "Canada", coords: [49.2827, -123.1207] },
+      { city: "Mexico City", country: "Mexico", coords: [19.4326, -99.1332] },
+      { city: "Monterrey", country: "Mexico", coords: [25.6866, -100.3161] }
+    ];
+
+    // POI icons (Font Awesome)
+    const poiIcons = {
+      hotels: 'fa-hotel',
+      restaurants: 'fa-utensils',
+      bars: 'fa-glass-cheers',
+      atms: 'fa-credit-card',
+      parking: 'fa-parking',
+      freeparking: 'fa-free-code-camp',
+      taxi: 'fa-taxi',
+      rentcar: 'fa-car',
+      rentbike: 'fa-bicycle',
+      airport: 'fa-plane',
+      shop: 'fa-store',
+      wc: 'fa-toilet',
+      police: 'fa-shield-alt',
+      hospital: 'fa-hospital'
+    };
+
+    // POI layers
+    const poiLayers = {};
+    const poiLocations = {
+      hotels: [
+        { city: "Los Angeles", coords: [34.0522, -118.2437] },
+        { city: "Dallas", coords: [32.7767, -96.797] }
+      ],
+      restaurants: [
+        { city: "Toronto", coords: [43.6532, -79.3832] },
+        { city: "Vancouver", coords: [49.2827, -123.1207] }
+      ]
+    };
+
+    // Function to toggle POI layers
+    function toggleLayer(layerName) {
+      if (!poiLayers[layerName]) {
+        const layer = L.layerGroup();
+        poiLocations[layerName].forEach(poi => {
+          const icon = L.divIcon({
+            className: 'fa ' + poiIcons[layerName],
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
+            popupAnchor: [0, -12]
+          });
+          L.marker(poi.coords, { icon: icon }).addTo(layer);
+        });
+        poiLayers[layerName] = layer;
+      }
+      if (map.hasLayer(poiLayers[layerName])) {
+        map.removeLayer(poiLayers[layerName]);
+      } else {
+        map.addLayer(poiLayers[layerName]);
+      }
+    }
+
+    // Toggle sidebar visibility
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+    }
+
+    // Zoom to all cities
+    function zoomAll() {
+      const bounds = new L.LatLngBounds(cities.map(city => city.coords));
+      map.fitBounds(bounds);
+    }
+  </script>
+</body>
+</html>
